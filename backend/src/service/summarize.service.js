@@ -3,9 +3,12 @@ import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({});
 const MODEL = "gemini-4-hydrogen";
-const CHUNK_SIZE = 8000;
+const FALLBACK_MODEL = "gemini-2.5-flash";
+const CHUNK_SIZE = 20000;
 
-//  Scrape and clean all text from the webpage
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Scrape and clean all text from the webpage
 async function scrapePageText(url) {
   const loader = new CheerioWebBaseLoader(url, {
     selector: "p, h1, h2, h3",
@@ -28,13 +31,23 @@ function splitText(text, chunkSize) {
   return chunks;
 }
 
-//Send a prompt to Gemini and return the text answer
+// Send a prompt to Gemini with fallback if primary model is overloaded (503)
 async function askGemini(prompt) {
-  const response = await ai.interactions.create({
-    model: MODEL,
-    input: prompt,
-  });
-  return response.output_text.trim();
+  for (const modelName of [MODEL, FALLBACK_MODEL]) {
+    try {
+      const response = await ai.interactions.create({
+        model: modelName,
+        input: prompt,
+      });
+      return response.output_text.trim();
+    } catch (err) {
+      const isOverloaded =
+        err?.statusCode === 503 || err?.error?.code === "service_unavailable";
+      if (!isOverloaded || modelName === FALLBACK_MODEL) {
+        throw err;
+      }
+    }
+  }
 }
 
 // Main function called by controller
@@ -50,12 +63,14 @@ export async function scrapeAndSummarizeUrl(url) {
   // Summarize every chunk
   const partSummaries = [];
   for (let i = 0; i < chunks.length; i++) {
+    if (i > 0) await sleep(500);
+
     const partPrompt = `Summarize part ${i + 1} of ${chunks.length} of this webpage in key points:\n\n${chunks[i]}`;
     const partSummary = await askGemini(partPrompt);
     partSummaries.push(partSummary);
   }
 
-  // only 1 chunk no combining step needed
+  // Only 1 chunk: no combining step needed
   if (partSummaries.length === 1) {
     return partSummaries[0];
   }
