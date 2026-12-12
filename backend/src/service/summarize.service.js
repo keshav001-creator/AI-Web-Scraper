@@ -2,8 +2,7 @@ import { CheerioWebBaseLoader } from "@langchain/community/document_loaders/web/
 import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({});
-const MODEL = "gemini-4-hydrogen";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const MODEL = "gemini-3.5-flash";
 const CHUNK_SIZE = 20000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -31,23 +30,13 @@ function splitText(text, chunkSize) {
   return chunks;
 }
 
-// Send a prompt to Gemini with fallback if primary model is overloaded (503)
+// Send a prompt to Gemini and return the text answer
 async function askGemini(prompt) {
-  for (const modelName of [MODEL, FALLBACK_MODEL]) {
-    try {
-      const response = await ai.interactions.create({
-        model: modelName,
-        input: prompt,
-      });
-      return response.output_text.trim();
-    } catch (err) {
-      const isOverloaded =
-        err?.statusCode === 503 || err?.error?.code === "service_unavailable";
-      if (!isOverloaded || modelName === FALLBACK_MODEL) {
-        throw err;
-      }
-    }
-  }
+  const response = await ai.interactions.create({
+    model: MODEL,
+    input: prompt,
+  });
+  return response.output_text.trim();
 }
 
 // Main function called by controller
