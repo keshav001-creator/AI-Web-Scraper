@@ -1,17 +1,20 @@
-const express=require("express")
-const cors=require("cors")
+import express from "express";
+import cors from "cors";
+import summarizeRoutes from "./src/routes/summarize.routes.js";
 
+const app = express();
 
-const app=express()
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "*",
+  })
+);
+app.use(express.json());
 
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
 
-app.use(cors({
-  origin: process.env.FRONTEND_URL, 
-  // credentials: true
-}));
+app.use("/api", summarizeRoutes);
 
-app.use(express.json())
-
-
-
-module.exports=app
+export default app;
