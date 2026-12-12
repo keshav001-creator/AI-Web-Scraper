@@ -3,7 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 
 const ai = new GoogleGenAI({});
 const MODEL = "gemini-4-hydrogen";
-const FALLBACK_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const CHUNK_SIZE = 20000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
